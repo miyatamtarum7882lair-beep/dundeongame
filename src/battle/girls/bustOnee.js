@@ -29,6 +29,7 @@ export function addAmae(c, n, e = null) {
   const after = addMeter(c, K_AMAE, n, { max: A.max, label: '甘え', color: '#ff88aa', popupAt: 5 });
   if (crossed(before, after, [A.hugAt]) != null) {
     const who = e ?? nearestOf(c, ID, { visible: true })?.unit;
+    if (who) c.emit('maidReaction', { unit: who, kind: 'cross' });
     if (who) c.charmGlimpse(who, 'bust', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.0, sec: 1.6 });
     c.emit('log', 'girlNote', { text: '甘え 50……おっぱいお姉さんを叩こうとしても、抱きついてしまうことがある（離れれば下がる）' });
   }
@@ -47,6 +48,11 @@ function lull(c, e) {
 
 export const boKit = {
   id: ID,
+
+  voice(e, line) {
+    this.emit('maidReaction', { unit: e, kind: 'line', line });
+    return line;
+  },
 
   drainMul(e, skillId) {
     let m = 1;
@@ -77,6 +83,7 @@ export const boKit = {
   skillHit(e, pl) {
     const A = cfg(this).amae;
     const { skillId } = pl;
+    this.emit('maidReaction', { unit: e, kind: 'hit', skillId });
     if (skillId === 'boLullaby') {
       this.save.currentRun.boDrowsyUntil = turn(this) + cfg(this).drowsyTurns;
       addAmae(this, A.lullaby, e);
@@ -106,6 +113,7 @@ export const boKit = {
     if (!(Math.random() < A.hugChance * (flag(this, 'cling') ? 2 : 1))) return null;
     if (Math.random() < 0.6) sayLater(this, e, 0.3, pick(SYS.hug));
     addAmae(this, 5, e);
+    this.emit('maidReaction', { unit: e, kind: 'hug' });
     return 'bust';
   },
 

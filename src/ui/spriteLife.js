@@ -11,6 +11,7 @@ import { isHairColor } from './hairTint.js';
 import { onGpuReset } from './gpuReset.js';
 import { findEye, groups, isFace, lumOf, skinNear } from './eyeParts.js';
 import { HairSwing, swingRows } from './hairSwing.js';
+import { profileEyes } from './profileEyes.js';
 import { chance, eyePiece, Gazer, spread, turnEyes } from './spriteGaze.js';
 
 export const SWAY_PHASES = 12;      // 1 周りを何枚で描くか（同じ形になる枚は、1 つを使い回す）
@@ -332,7 +333,8 @@ function grab(image, frame, w, h) {
   if (!scratch) scratch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   if (scratch.canvas.width < w || scratch.canvas.height < h) { scratch.canvas.width = Math.max(scratch.canvas.width, w); scratch.canvas.height = Math.max(scratch.canvas.height, h); }
   scratch.clearRect(0, 0, w, h);
-  scratch.drawImage(image, frame * w, 0, w, h, 0, 0, w, h);
+  const columns = Math.max(1, Math.floor(image.width / w));
+  scratch.drawImage(image, (frame % columns) * w, Math.floor(frame / columns) * h, w, h, 0, 0, w, h);
   return scratch.getImageData(0, 0, w, h).data;
 }
 
@@ -394,7 +396,8 @@ function openLook(sheet, frame, b, gx, gy) {
   if (now - lastBake < BAKE_GAP_MS || now - lidWait < LID_FIRST_MS / 4) return b.look;
   const { frameW: w, frameH: h, eyes, face, hair: rule = null } = sheet.meta, base = sheet.base ?? sheet, boxes = eyes[frame];
   const d = grab(base.image, frame, w, h), dyed = sheet === base ? null : grab(sheet.image, frame, w, h), clear = clearHair(d, hairMaskOf(d, w, h, rule), w, h, rule);
-  const t = turnEyes(d, w, h, boxes, face, clear, dyed, gx, gy), u = gy < 0 ? turnEyes(d, w, h, boxes, face, clear, dyed, gx, 0) ?? { d, dyed } : t;   // 上を見ているときのまばたきは、まつげを上げる前の絵から
+  const fixed = sheet.meta.profile?.fixedLids === true;
+  const t = turnEyes(d, w, h, boxes, face, clear, dyed, gx, gy, fixed), u = !fixed && gy < 0 ? turnEyes(d, w, h, boxes, face, clear, dyed, gx, 0) ?? { d, dyed } : t;   // 上を見ているときのまばたきは、まつげを上げる前の絵から
   let look = null;
   if (t) {
     const lid = (T, k) => boxes.map((box, i) => lidPixels(T.d, w, h, box, face, k, clear, T.dyed, outerSide(boxes, i)));
@@ -420,8 +423,42 @@ function oneSheet(steps) {
   return steps.map((list) => list?.map((p) => ({ image, sx: at.get(p), sy: 0, x: p.x, y: p.y, w: p.w, h: p.h })) ?? null);
 }
 
+/** 目のところに重ねる絵（視線と、まぶたの段）。無ければ null */
+function eyesNow(sheet, frame, b, life, gx, gy) {
+  const steps = openLids(sheet, frame, b), look = gx || gy ? openLook(sheet, frame, b, gx, gy) : (b.look = null);
+  return (look ? look[life.lid ?? 0] : life.lid ? steps?.[life.lid] : null) ?? null;
+}
+
+/**
+ * 息と歩きのコマは、頭が 1〜2 画素動くだけで、目のまわりの絵が同じ（シートの profile.sameEyes。本当に同じかは、tools/test-eye-share.mjs が画素で見る）：
+ *   並びのはじめのコマで作った目の絵を、ずらして使う。返す：{ lead はじめのコマ, dx, dy ずらす画素, next 次のコマ }。並びに無いコマは null
+ *   コマごとに作っていたときは、用意が間に合わない 1〜4 コマだけ視線が正面へ戻り、立ち止まったあとの 3 秒ほど、目がちらついた（2027-01-02）
+ */
+const loops = new WeakMap(), moved = new WeakMap();   // シートの情報 → Map(コマ → ずらし方)・目の絵の並び → Map(ずらす量 → ずらした並び)
+function loopOf(meta, frame) {
+  if (!meta.profile?.sameEyes) return null;
+  let map = loops.get(meta);
+  if (!map) {
+    loops.set(meta, map = new Map());
+    for (const poses of Object.values(meta.profile.cycles)) poses.forEach((f, i) => {
+      const a = meta.eyes?.[poses[0]]?.[0], e = meta.eyes?.[f]?.[0];   // 後ろ姿は、目が無い
+      map.set(f, { lead: a && e ? poses[0] : f, dx: a && e ? e[0] - a[0] : 0, dy: a && e ? e[1] - a[1] : 0, next: [...poses.slice(i + 1), ...poses].find((n) => n !== f) ?? f });
+    });
+  }
+  return map.get(frame) ?? null;
+}
+function shifted(list, { dx, dy }) {
+  if (!list?.length || (!dx && !dy)) return list;
+  let by = moved.get(list);
+  if (!by) moved.set(list, by = new Map());
+  const key = `${dx},${dy}`;
+  if (!by.has(key)) by.set(key, list.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })));
+  return by.get(key);
+}
+
 /** もうすぐ見せるコマの、まぶたを、先に作っておく（替わったとたんに、目の開いた絵が 1 コマだけ出ないように）。1 回に 1 段ずつなので、見せるまで毎コマ呼ぶ */
 export function readyLids(sheet, frame) {
+  if (sheet.meta?.profile?.paint?.frames[frame]) return true;
   const b = spriteLifeDebug.enabled ? openBook(sheet, frame) : null;
   return Boolean(b && openLids(sheet, frame, b));
 }
@@ -432,10 +469,14 @@ export function readyLids(sheet, frame) {
  */
 export function lifeFrame(sheet, frame, life, flip = false) {
   const gx = (spriteLifeDebug.gaze && life?.gaze?.x * (flip ? -1 : 1)) || 0, gy = (spriteLifeDebug.gaze && life?.gaze?.y) || 0;
-  if (!spriteLifeDebug.enabled || !life || (life.sway == null && !life.swing && !life.lid && !gx && !gy)) return null;
+  if (!spriteLifeDebug.enabled || !life || (life.sway == null && !life.swing && !life.lid && !life.wide && !life.small && !life.recover && !life.mood && !life.steam && !gx && !gy)) return null;
+  let lids = profileEyes(sheet.meta.profile, frame, life, gx, gy);
+  if (lids !== undefined && !life.swing && !life.amp) return lids?.length ? { image: null, lids } : null;
+  const loop = lids === undefined ? loopOf(sheet.meta, frame) : null;
+  if (loop && loop.lead !== frame) { const a = openBook(sheet, loop.lead); lids = a ? shifted(eyesNow(sheet, loop.lead, a, life, gx, gy), loop) : null; }
   const b = openBook(sheet, frame);
-  if (!b) return null;
-  const steps = openLids(sheet, frame, b), look = gx || gy ? openLook(sheet, frame, b, gx, gy) : (b.look = null), lids = look ? look[life.lid ?? 0] : life.lid ? steps?.[life.lid] ?? null : null;
+  if (!b) return lids?.length ? { image: null, lids } : null;
+  if (lids === undefined) lids = eyesNow(sheet, frame, b, life, gx, gy);
   let image = null;
   if (life.swing && spriteLifeDebug.hair) image = b.bottom >= 0 ? swingImage(sheet, frame, b, life.swing.a * (flip ? -1 : 1), life.swing.b * (flip ? -1 : 1)) : null;
   else if (life.sway != null && life.amp && b.bottom >= 0) {
@@ -447,6 +488,7 @@ export function lifeFrame(sheet, frame, life, flip = false) {
     if (pose) { pose.at = clock(); image = pose.image; }
     b.last = pose ?? null;
   }
+  if (loop && clock() - lastBake >= BAKE_GAP_MS) openBook(sheet, loop.next);   // 手が空いていれば、次のコマの髪の場所も調べておく（替わったとたんに、髪の揺れが 1 回だけ抜けないように）
   return image || lids?.length ? { image, lids } : null;
 }
 

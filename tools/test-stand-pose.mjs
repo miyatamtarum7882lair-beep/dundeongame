@@ -10,7 +10,7 @@ import { STAND_KINDS, STAND_OF } from '../src/data/standPoses.js';
 import { SpriteActor } from '../src/ui/spriteActor.js';
 import { drawFrame } from '../src/ui/spriteSheet.js';
 import { leanLine, NODES, standAt, standMove, standMoveDebug } from '../src/ui/standMove.js';
-import { cutFrame, readSheet } from './sprite-eyes.mjs';
+import { cutFrame, fromModel, readSheet } from './sprite-eyes.mjs';
 import { GEOM, standOf, writeStand } from './sprite-stand.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
@@ -94,7 +94,7 @@ await Promise.all(Object.keys(GEOM).map(async (id) => {
     if (dir === 'side') { let n = 0; for (let i = 0; i < (geom.side.cut - 6) * w * 4; i++) if (a.d[i] !== b.d[i] && (a.d[i | 3] || b.d[i | 3])) n++; assert.equal(n, 0, `${id}：すそより上が変わった`); assert.deepEqual(eyes?.[tags[tag].from], eyes?.[tags[from].from], `${id}：目の場所`); }
   }
 }));
-for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.json'))) { const t = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')).tags; if ((t?.stand_side && !t.stand_side.made) || (t?.stand_up && !t.stand_up.made)) assert.ok(GEOM[f.slice(0, -5)], `${f}：表に無い立ち方の絵`); }
+for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.json'))) { const meta = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), t = meta.tags; if (fromModel(meta)) continue; /* 立体から書き出した絵は、立ち姿も立体から */ if ((t?.stand_side && !t.stand_side.made) || (t?.stand_up && !t.stand_up.made)) assert.ok(GEOM[f.slice(0, -5)], `${f}：表に無い立ち方の絵`); }
 
 // 絵のコマが広がったとき（新しい絵を足したとき。2026-12-27）：脚の場所も、下の真ん中を基準に、同じだけずれる
 {

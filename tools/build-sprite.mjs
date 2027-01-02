@@ -4,6 +4,7 @@
 //   npm run sprite -- prompt kitten walk_side  ChatGPT に貼る依頼文を表示
 //   npm run sprite -- pack kitten bind_side    参考パック（依頼文 ＋ 添える見本の画像）を work/kitten/pack/bind_side/ に作る（tools/sprite-pack.mjs）
 //   npm run sprite -- build kitten             work/kitten/ の画像から public/assets/sprites/kitten.png と kitten.json を作る
+//   npm run sprite -- build hero a --drawn     立体から書き出したシート（docs/hero-3d.md）を、元の絵だけのシートに戻す。付けなければ、上書きしない
 //   npm run sprite -- watch kitten             work/kitten/ を監視し、画像を入れるたびに自動で作り直す
 //   髪型ごとの絵（作り直しの女の子）: work/<キャラID>/<髪型ID>/ に置くと、髪型ごとに
 //   public/assets/sprites/<キャラID>.<髪型ID>.png / .json を作る（例: thiefChan.straight.png）
@@ -20,7 +21,7 @@ import { BACK_IDLE_WALK_DOWN, HALF_FLOP, POSED_IDLE } from '../src/data/portrait
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { diagPrompt } from './walk8-docs.mjs';
 import { isDiagMotion } from '../src/data/spriteStyle.js';
-import { writeEyes } from './sprite-eyes.mjs';
+import { fromModel, writeEyes } from './sprite-eyes.mjs';
 import { writeWalk } from './sprite-walk.mjs';
 import { writeStand } from './sprite-stand.mjs';
 import { writeHeadFit } from './sprite-head-fit.mjs';
@@ -159,7 +160,8 @@ const SIZE_TOLERANCE = 0.15;   // idle との高さの差がこの割合を超�
 const IMAGE_EXTS = ['png', 'webp', 'jpg', 'jpeg'];
 const COMMANDS = ['list', 'prompt', 'build', 'watch', 'pack', 'packs'];
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter((a) => a !== '--drawn');
+const DRAWN = process.argv.includes('--drawn');   // 立体から書き出したシートを、元の絵だけのシートに戻す（docs/hero-3d.md）
 const command = COMMANDS.includes(args[0]) ? args.shift() : 'build';
 const [characterId, motionArg] = args;
 
@@ -595,18 +597,27 @@ function hairStyleDirs(id) {
     .map((e) => e.name);
 }
 
+/** いまのシートが、立体から書き出した絵か。そうなら、元の絵で上書きしない（--drawn を付けたときだけ） */
+function keepsModel(outId) {
+  if (DRAWN || !fromModel(readJson(path.join(OUT_DIR, `${outId}.json`)))) return false;
+  console.error(`${OUT_DIR}/${outId}.png は、立体から書き出した絵です（docs/hero-3d.md）。そのままにしました。元の絵だけのシートに戻すなら、--drawn を付けてください`);
+  process.exitCode = 1;
+  return true;
+}
+
 async function build(id) {
   const dir = workDir(id);
   if (!fs.existsSync(dir)) {
     throw new Error(`${dir} がありません。npm run sprite -- list ${id} で作れます`);
   }
   const all = hairStyleDirs(id);
-  if (all.length === 0) return buildOne(id, dir, id);
+  if (all.length === 0) return keepsModel(id) ? undefined : buildOne(id, dir, id);
   // 2026-12-18：髪型をしぼれる（npm run sprite -- build <キャラ> a,b。古い髪型のフォルダが残っていても、作り直さない）
   const only = command === 'build' && motionArg ? motionArg.split(',') : null;
   const styles = only ? all.filter((d) => only.includes(d)) : all;
   if (only && styles.length === 0) throw new Error(`髪型のフォルダ ${motionArg} がありません（あるのは ${all.join('・')}）`);
   for (const style of styles) {
+    if (keepsModel(`${id}.${style}`)) continue;
     console.log(`
 ■ 髪型 ${style}`);
     await buildOne(id, path.join(dir, style), `${id}.${style}`);

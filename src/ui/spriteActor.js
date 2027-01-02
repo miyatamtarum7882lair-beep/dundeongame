@@ -4,8 +4,13 @@ import { B } from '../data/balance.js';
 import { clamp } from '../core/util.js';
 import { getSpriteSheet, spriteLoading, getIdleSheet, idleLoading, pickFrame, pickFrameOnce, drawFrame, isMirrored, spriteScale } from './spriteSheet.js';
 import { closing, lower, opening } from './easeLid.js';
-import { Life, readyLids } from './spriteLife.js';
+import { actionPose } from './profileStage.js';
+import { updateActing, actingLife, actingFrame, leavingFrame, contactShadow } from './profileActing.js';
+import { PROFILE, PROFILE_ACTING, PROFILE_MOOD } from '../data/balance/profile.js';
+import { stepGreeting, idleClock, landingFrame, liftingHand } from './profileExpression.js';
+import { LID, Life, readyLids } from './spriteLife.js';
 import { standMove } from './standMove.js';
+import { rimFrame } from './spriteRim.js';
 import { moreFrame } from './swingFrames.js';
 
 const HOLD_SEC = 0.25;      // 1回再生のモーションが、最後のコマで止まっている時間
@@ -24,6 +29,9 @@ const SLASH_DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 export class SpriteActor {
   constructor({ id, name, x, y, speed, color }) {
     this.id = id;
+    this.greeting = id === PROFILE.id ? {} : null;
+    this.acting = this.greeting ? {} : null;
+    this.profileStop = null;
     this.name = name;
     this.x = x;                // 足元の中心（論理座標）
     this.y = y;
@@ -88,6 +96,7 @@ export class SpriteActor {
 
   /** 歩いて止まった：うしろへ流れていた髪が、前へ振れて、戻る。手前や奥へ歩いていたときは、出した足のほうへ、小さく */
   hairStop(quick) {
+    if (this.greeting && !this.still) this.profileStop = { at: this.time, leg: this.gait.leg, facing: this.facing, diag: this.diag };
     const S = B.render.spriteLife.hairSwing, x = this.sideways;
     this.hairKick(x ? -x * (quick ? S.run : S.walk) : S.front * (this.gait.leg ? 1 : -1));
   }
@@ -165,7 +174,7 @@ export class SpriteActor {
     if (d > 1e-4) {
       if (this.actionTail()) this.action = null;
       // 足を替えるのは、次に動いたとき（1 歩の終わりで替えると、ちょうど止まる所で、反対の足が一瞬だけ出る）
-      if (!this.moving || (g.d >= GAIT.tiles - 1e-6 && g.t >= (g.sec ?? GAIT.sec))) { this.moving = true; g.leg = 1 - g.leg; g.d = 0; g.t = 0; g.sec = quick ? GAIT.quick : GAIT.sec; }
+      if (!this.moving || (g.d >= GAIT.tiles - 1e-6 && g.t + (this.acting ? 1e-7 : 0) >= (g.sec ?? GAIT.sec))) { this.moving = true; g.leg = 1 - g.leg; g.d = 0; g.t = 0; g.sec = quick ? GAIT.quick : GAIT.sec; }
       g.d += d;
       g.t += dt;
       g.rest = 0;
@@ -202,9 +211,26 @@ export class SpriteActor {
     const tag = this.walkTag(tags);
     const g = this.gait;
     const r = tags[tag];
+    const profile = sheet.meta.profile;
+    const poses = profile?.cycles?.[tag];
+    if (poses && !this.leap) {
+      if (!g) return poses[Math.floor(this.walkTime * profile.walkFps) % poses.length];
+      // 1 歩で半周期。経過時間と移動距離の遅い方に合わせ、足を戻してから止める。
+      const half = poses.length / 2;
+      const phase = Math.min(1, g.d / GAIT.tiles, g.t / (g.sec ?? GAIT.sec));
+      // 描画は移動のあと。ちょうど 1/8 歩の時点で最初の姿勢を飛ばさない。
+      const step = Math.max(1, Math.ceil(half * phase - 1e-7));
+      return poses[(g.leg * half + step) % poses.length];
+    }
     if (!g || !r) return pickFrame(sheet, tag, this.walkTime);
     const out = this.leap || g.d < GAIT.tiles * GAIT.out || g.t < (g.sec ?? GAIT.sec) * GAIT.out;
-    return out ? Math.min(r.to, r.from + (g.leg ? 3 : 1)) : r.from;
+    return out ? this.strideFrame(sheet, tag, g.leg ? 3 : 1) : r.from;
+  }
+
+  /** 足を開いた絵（which：1 右足・3 左足）。4 枚の歩きは 2・4 枚め。なめらかな歩きは、1 周の 1/4・3/4（立体から書き出した絵で、はしごと跳ぶ時だけ、前の手描きの絵に戻っていた。2027-01-02） */
+  strideFrame(sheet, tag, which) {
+    const r = sheet.meta.tags[tag], poses = sheet.meta.profile?.cycles?.[tag];
+    return poses ? poses[Math.floor((poses.length * which) / 4)] : Math.min(r.to, r.from + which);
   }
 
   // (dirX, dirY) の向きへ1フレーム進む。0,0 なら止まる
@@ -244,6 +270,15 @@ export class SpriteActor {
         ? (swing === null ? count : count - 1) / (range.fps ?? 8) + (swing ?? 0) + HOLD_SEC
         : missingSec(tag)
     };
+    if (this.acting && !this.still && /^cute_[ab](_diag)?$/.test(tag)) {
+      const kind = tag.startsWith('cute_a') ? 'beckon' : 'tea';
+      const count = this.acting[kind] ?? 0;
+      if (count % 2 === 0) {
+        this.action.offer = kind;
+        this.action.afterCall = this.time - (this.acting.called ?? -Infinity) < PROFILE_MOOD.line;
+      }
+      this.acting[kind] = count + 1;
+    }
     if (tag === 'hit') this.hairHit();
   }
 
@@ -261,6 +296,18 @@ export class SpriteActor {
 
   update(dt) {
     this.time += dt;
+    if (this.greeting) {
+      const front = this.facing === 'down' || (this.rigid && this.diag === 'down');
+      const stop = this.profileStop;
+      if (stop && !stop.cancelled && (this.facing !== stop.facing || this.diag !== stop.diag || this.moving || this.shown || this.leap || this.climb)) stop.cancelled = true;
+      const ready = front && !liftingHand(this.time, stop) && !this.still && !this.moving && !this.climb && !this.shown && !this.leap && this.idleTag === 'idle';
+      this.reaction = stepGreeting(this.greeting, this.time, this.look, ready, this.life.seed, this.acting);
+      updateActing(this.acting, this.time, {
+        ready: ready && !this.action && !!B.render.spriteLife?.enabled,
+        facing: this.facing + '-' + this.diag, look: this.look, range: this.profileRange,
+        moving: this.moving, hit: this.shown?.tag === 'hit', seed: this.life.seed, stood: this.stood
+      });
+    }
     this.walkTime = this.moving ? this.walkTime + dt : 0;
     if (this.jig) { this.jig.age += dt; if (this.jig.age > 2) this.jig = null; }
     if (this.leap && (this.leap.age += dt) >= this.leap.sec) this.leap = null;
@@ -276,6 +323,15 @@ export class SpriteActor {
   // 止まっているときのコマ。向きに応じて、立ち方の絵（stand_side・stand_up。tools/sprite-stand.mjs）か、歩きの立ち姿のコマを使う
   standingFrame(sheet) {
     const tags = sheet.meta.tags;
+    const profile = sheet.meta.profile;
+    if (profile?.cycles && !this.still && this.idleTag === 'idle') {
+      const key = this.facing === 'down' ? 'idle' : this.walkTag(tags).replace('walk_', 'stand_');
+      const poses = profile.cycles[key];
+      const gesture = actingFrame(this.acting, this.time, profile, key);
+      if (gesture != null && !this.action && !this.moving) return gesture;
+      const phase = this.acting?.returnAt != null ? Math.max(0, this.time - this.acting.returnAt) : idleClock(this.time, this.profileStop, profile);
+      if (poses) return landingFrame(this.time, this.profileStop, profile, key) ?? poses[Math.floor(phase * poses.length / profile.idleSec) % poses.length];
+    }
     if (this.facing !== 'down') {
       const drawn = this.facing !== 'up' && this.diag && tags[`stand_diag_${this.diag}`];   // 斜めの歩きがまだ無い子でも、斜めの立ち姿があれば使う（2026-12-27）
       const tag = this.walkTag(tags), own = drawn || (tags[tag.replace('walk_', 'stand_')] ?? tags[tag]);
@@ -313,7 +369,7 @@ export class SpriteActor {
   }
 
   // ドット層（gPixel）に描く
-  draw(g) {
+  draw(g, options) {
     const fx = Math.round(this.x);
     const fy = Math.round(this.y);
 
@@ -348,6 +404,11 @@ export class SpriteActor {
     if (a && !a.missing) {
       frame = a.loop ? pickFrame(sheet, a.tag, a.elapsed) : moreFrame(sheet.meta.tags, a) ?? pickFrameOnce(sheet, a.tag, swungSec(a, sheet.meta.tags[a.tag]));
       flip = SIDE_TAGS.test(a.tag) && faceFlip;
+      if (this.acting && !this.still && B.render.spriteLife?.enabled) {
+        const diagonal = a.tag.endsWith('_diag') || (this.rigid && this.diag === 'down');
+        const pose = actionPose(a, sheet.meta.profile, diagonal);
+        if (pose != null) { frame = pose; flip = diagonal && faceFlip; }
+      }
       // 拘束の絵（2026-12-07）：相手のほうへ寄せて描く（隣のマスに立ったままだと、抱き寄せが届かない）。寄り切るまで少しかけて
       const pull = BIND_PULL[a.tag];
       if (pull) {
@@ -370,11 +431,13 @@ export class SpriteActor {
         offY = -Math.round(Math.sin(p * Math.PI) * 8);
       }
     } else if (this.climb) {   // 横木を 1 本上がるごとに、手足を替える。落ちるあいだは、足を開いたまま
-      const r = sheet.meta.tags[this.walkTag(sheet.meta.tags)];
-      frame = r ? Math.min(r.to, r.from + (this.climb.air || this.climb.rung % 2 ? 1 : 3)) : this.standingFrame(sheet);
+      const tag = this.walkTag(sheet.meta.tags);
+      frame = sheet.meta.tags[tag] ? this.strideFrame(sheet, tag, this.climb.air || this.climb.rung % 2 ? 1 : 3) : this.standingFrame(sheet);
       offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip !== isMirrored(sheet, frame) ? -1 : 1) + (this.climb.air ? 0 : this.climb.rung % 2 ? 1.5 : -1.5);
     } else if (this.moving) {
-      frame = this.walkFrame(sheet);
+      const depart = !this.leap && B.render.spriteLife?.enabled
+        ? leavingFrame(this.acting, this.time, sheet.meta.profile, this.walkTag(sheet.meta.tags), this.gait?.leg ?? 0) : null;
+      frame = depart ?? this.walkFrame(sheet);
       offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip !== isMirrored(sheet, frame) ? -1 : 1);   // コマごとの左右のずれを戻す（tools/sprite-walk.mjs）
     } else {
       frame = this.standingFrame(sheet);
@@ -382,7 +445,8 @@ export class SpriteActor {
 
     offX += Math.round(this.pushNow());
     if (this.leap) offY -= Math.sin((this.leap.age / this.leap.sec) * Math.PI) * this.leap.height;
-    const d = this.jiggleNow();
+    // 立体で揺れを付けた待機・歩行には、行を伸び縮みする処理を重ねない。
+    const d = sheet.meta.profile?.cycles && !a && !this.climb ? 0 : this.jiggleNow();
     const q = this.squashNow();
     if (q) {
       g.save();
@@ -390,14 +454,31 @@ export class SpriteActor {
       g.scale(1 + q * 0.8, 1 - q);
       g.translate(-(fx + offX), -(fy + offY));
     }
-    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK, life: this.lifeNow(), lean: this.leanNow() });
+    const light = options?.rimLight;
+    const rim = light && rimFrame(sheet, frame, light, !a && sheet.meta.tags[this.walkTag(sheet.meta.tags)]);
+    let life = this.lifeNow();
+    if (life && this.reaction && this.look && !a && sheet.meta.profile?.greeting?.[frame]) {
+      life.smile = this.reaction.smile;
+      life.mood = this.reaction.mood;
+      if (this.reaction.wide && life.lid === LID.open) {
+        if (sheet.meta.profile?.paint?.offsets) life.mood = 'notice';
+        else life.lid = LID.wide;
+      }
+    }
+    if (this.acting && !this.still && !this.climb && !this.leap && B.render.spriteLife?.enabled && sheet.meta.profile?.paint) {
+      life = actingLife(this.acting, this.time, life, this.look, a, this.moving);
+    }
+    if (this.acting && !a && !this.noShadow && !this.climb && !this.leap) {
+      contactShadow(g, sheet, frame, fx + offX, fy, this.heightK, flip !== isMirrored(sheet, frame));
+    }
+    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, rim, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK, life, lean: this.leanNow() });
     if (q) g.restore();
   }
 
   // 高解像度層（gHires）に描く。名前と、いま再生中のモーション名
   drawLabel(g, selected) {
     const x = Math.round(this.x);
-    const top = Math.round(this.y) - B.tile.spriteH - 10;
+    const top = Math.round(this.y) - B.tile.spriteH - 10 - (this.acting ? PROFILE_ACTING.labelGap : 0);
     g.save();
     g.font = `13px ${B.ui.fontFamily}`;
     g.textAlign = 'center';

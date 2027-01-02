@@ -1,5 +1,6 @@
 // File: src/ui/menu/settingsPage.js
 // 設定：音量・見た目・操作・セーブデータ
+import { profileSetting } from './profileSetting.js';
 import { card, rowGrid, el, button, UI_SCALES, UI_SCALE_NAMES } from '../uiKit.js';
 import { isFullscreen, toggleFullscreen, isApp, quitGame } from '../../core/shell.js';
 import { hasRestartBackup, restoreBeforeRestart } from '../../core/restart.js';
@@ -55,6 +56,7 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
     scaleSel.value = s.uiScale ?? 'large';
     scaleSel.addEventListener('change', () => { s.uiScale = scaleSel.value; fit(); o.onSettings(); });
     vrow('文字の大きさ', scaleSel);
+    vrow('胸の大きさ', profileSetting(save, () => o.onSettings()));
     body.append(view);
   }
 

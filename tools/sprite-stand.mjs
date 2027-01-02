@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
-import { cutFrame, readSheet, sheetJson } from './sprite-eyes.mjs';
+import { cutFrame, fromModel, readSheet, sheetJson } from './sprite-eyes.mjs';
 import { hairMaskOf } from '../src/ui/spriteLife.js';
 import { STAND_OF } from '../src/data/standPoses.js';
 import { GEOM_MORE } from './sprite-stand-geom.mjs';
@@ -192,7 +192,8 @@ function differ(a, b) { let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i
 
 /** シートの後ろに、立ち方の絵を足す（前に足した絵は、作り直す）。変わったら true */
 export async function writeStand(id, { dir = DIR, dry = false } = {}) {
-  const sheet = await readSheet(id, dir), { meta } = sheet, { frameW: w, frameH: h } = meta, { count, add, tags } = plan(sheet), total = count + add.length, W = total * w;
+  const sheet = await readSheet(id, dir), { meta } = sheet; if (fromModel(meta)) return false;
+  const { frameW: w, frameH: h } = meta, { count, add, tags } = plan(sheet), total = count + add.length, W = total * w;
   const data = Buffer.alloc(W * h * 4);
   for (let y = 0; y < h; y++) sheet.data.copy(data, y * W * 4, y * sheet.W * 4, (y * sheet.W + count * w) * 4);
   add.forEach(([, d], i) => { for (let y = 0; y < h; y++) data.set(d.subarray(y * w * 4, (y + 1) * w * 4), (y * W + (count + i) * w) * 4); });

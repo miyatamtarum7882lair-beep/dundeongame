@@ -26,22 +26,23 @@ for (const a of ADVENTURERS) if (!hasLooks(a.id)) assert.equal(sheetIdFor(a.id),
 async function measure(sheet) {
   const m = JSON.parse(fs.readFileSync(`${DIR}/${sheet}.json`, 'utf8'));
   const { data, info } = await sharp(`${DIR}/${sheet}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  assert.equal(info.width, m.frameW * m.frameCount, `${sheet}：絵の幅とコマの数が合う`);
-  assert.equal(info.height, m.frameH);
-  const s = m.scale ?? 1;
+  const C = m.profile?.columns ?? m.frameCount, at = (f, x, y) => ((Math.floor(f / C) * m.frameH + y) * info.width + (f % C) * m.frameW + x) * 4;
+  assert.equal(info.width, m.frameW * C, `${sheet}：絵の幅とコマの数が合う`);
+  assert.equal(info.height, m.frameH * Math.ceil(m.frameCount / C));
+  const s = m.scale ?? 1, rise = (tag) => (/^walk_.*_loop$/.test(tag) ? 5 : m.tags[`${tag.replace(/_more$/, '')}_more`]?.at ? 2 : 0);      // 足を運ぶ絵は、足の裏が、コマの下の端から少し上がる（歩き・立体から書き出した攻撃）
   const frames = {};
   for (const [tag, r] of Object.entries(m.tags)) {
     frames[tag] = [];
     for (let f = r.from; f <= r.to; f++) {
       let x0 = Infinity, x1 = -1, top = Infinity, bottom = -1;
       for (let y = 0; y < m.frameH; y++) for (let x = 0; x < m.frameW; x++) {
-        if (!data[(y * info.width + f * m.frameW + x) * 4 + 3]) continue;
+        if (!data[at(f, x, y) + 3]) continue;
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); top = Math.min(top, y); bottom = y;
       }
       // 頭の幅：髪の上から 10〜20（ゲームの大きさ）の、いちばん広い所
       let head = 0;
-      for (let y = top + 10 * s; y < top + 20 * s; y++) { let a = Infinity, b = -1; for (let x = 0; x < m.frameW; x++) { const i = (y * info.width + f * m.frameW + x) * 4; if (data[i + 3] > 60 && data[i] > data[i + 2]) { a = Math.min(a, x); b = x; } } head = Math.max(head, b - a + 1); }
-      frames[tag].push({ head: head / s, h: (m.frameH - top) / s, bodyMid: ((x0 + x1) / 2 - (m.frameW - 1) / 2) / s, cut: x0 === 0 || x1 === m.frameW - 1, feet: bottom === m.frameH - 1 });
+      for (let y = top + 10 * s; y < top + 20 * s; y++) { let a = Infinity, b = -1; for (let x = 0; x < m.frameW; x++) { const i = at(f, x, y); if (data[i + 3] > 60 && data[i] > data[i + 2]) { a = Math.min(a, x); b = x; } } head = Math.max(head, b - a + 1); }
+      frames[tag].push({ head: head / s, h: (m.frameH - top) / s, bodyMid: ((x0 + x1) / 2 - (m.frameW - 1) / 2) / s, cut: x0 === 0 || x1 === m.frameW - 1, feet: bottom >= m.frameH - 1 - rise(tag) });
     }
   }
   return { m, frames };

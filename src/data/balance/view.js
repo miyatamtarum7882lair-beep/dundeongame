@@ -17,6 +17,17 @@ export const VIEW = {
     // キャラの形の型紙（2026-12-23。ui/spriteClear.js）：床の印・演出を、主人公・女の子・仲間・冒険者の体の形で抜く。
     //   floor：床のもの（予告のマスなど）を抜く強さ（1 で、足の下に見える）／fx：体にかかる演出（フラッシュバックの光とハートも）／tint：画面の色付け・集中線／vision：こすり合わせの丸い絵／keep：フラッシュバックで景色がぼけるあいだ、キャラをくっきり描き直す濃さ／halo：形を太らせる px（体のまわりに、細いすきま）
     charMask: { enabled: true, floor: 1, fx: 0.82, tint: 0.65, vision: 0.7, keep: 0.9, halo: 1.5 },
+    // 屋内の縁の光。原画の画素で測る。3 方向を 1 組にして、1 回の描画で増やすのは 1 組まで。
+    rimLight: {
+      enabled: true, minAlpha: 0.98, minLight: 0.04, gain: 1.6, maxFrames: 96,
+      radius: 16, blur: 2, side: [1, -0.35, 0.2], back: [0, -1, 0.2], dot: 0.55,
+      edge: 4, limit: 8, strong: 0.85, soft: 0.45, opacity: 0.8, dark: 60, line: 0.25,
+      face: { sides: 6, up: 8, down: 14 },
+      // 燭台・窓・地下の灯りなど。隣の色との境で小さく揺れても、同じ色を使う。
+      defaultColor: [255, 190, 215], hold: 12,
+      colors: [[255, 160, 92], [255, 194, 120], [255, 221, 169], [255, 218, 220],
+        [255, 152, 187], [209, 169, 255], [154, 191, 255], [146, 237, 230]]
+    },
     // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）：blinkGap 次のまばたきまでの秒［最短, 平均, 最長］（指数分布：短い間が多く、ときどき長い。2026-12-31、利用者の 2 本めの参考の動画から）・blinkSec まぶたの段ごとの秒（閉じる half → low → 閉じている shut・長めの shutLong → 開く rise → riseHalf → 開ききった勢い wide。閉じるのは速く、開くのは 2 倍ゆっくり。2026-12-31、利用者の参考の動画から）・blinkTwice 続けて 2 回する割合・blinkLong 長めに閉じる割合
     //   swayPx 長い髪の先の揺れ幅（シートの画素。［風の無い所, 強い所］）・swaySec 1 周りの秒（同じ順）。風は data/atmosphere.js の wind
     spriteLife: { enabled: true, blinkGap: [0.9, 3.4, 9], blinkSec: { half: 0.04, low: 0.04, shut: 0.08, shutLong: 0.4, rise: 0.06, riseHalf: 0.07, wide: 0.09 }, blinkTwice: 0.2, blinkLong: 0.18, swayPx: [2, 4.5], swaySec: [4, 2.6],

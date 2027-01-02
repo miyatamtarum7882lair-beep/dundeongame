@@ -14,49 +14,53 @@ import { WALK_TAGS, writeWalk } from './sprite-walk.mjs';
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
 const hero = { meta: JSON.parse(fs.readFileSync(path.join(DIR, 'hero.a.json'), 'utf8')) };
 const T = hero.meta.tags;
+const four = Object.fromEntries(Object.entries(T).filter(([k]) => !/^stand_|_loop$|^walk_diag_/.test(k)));
+/** 4 枚の歩きだけの子（いまの女の子のほとんど）。主人公のシートから、なめらかな歩き・ななめ・立ち姿の印を外して作る。主人公は 12 枚の歩きになったので、主人公だけで確かめると、4 枚の歩きを見ていないことになる（2027-01-02） */
+const plain = { meta: { ...hero.meta, profile: undefined, tags: four } };
+const KINDS = [['なめらかな歩き', hero], ['4 枚の歩き', plain]];
 const actor = () => new SpriteActor({ id: 'hero', x: 0, y: 0, speed: 1 });
 /** いま見せるコマ（draw と同じ選び方） */
 const shown = (v, sheet = hero) => (v.moving ? v.walkFrame(sheet) : v.standingFrame(sheet));
-const legOf = (f, tag = 'walk_side', sheet = hero) => { const i = f - sheet.meta.tags[tag].from; return i === 1 ? 'A' : i === 3 ? 'B' : null; };
+const legOf = (f, tag = 'walk_side', sheet = hero) => { const c = sheet.meta.profile?.cycles?.[tag] ?? sheet.meta.tags[`${tag}_loop`]; if (c) { const i = Array.isArray(c) ? c.indexOf(f) : f - c.from; return i >= 1 && i <= 4 ? 'A' : i >= 7 && i <= 10 ? 'B' : null; } const i = f - sheet.meta.tags[tag].from; return i === 1 ? 'A' : i === 3 ? 'B' : null; };
 
 /** 1 マス moveSec 秒で n マス歩き、1 コマごとの足（A・B・null）を返す。gap：マスとマスのあいだで、場所の動かないコマの数 */
-function walk(n, moveSec, { fps = 60, gap = 1, v = actor(), after = 0.2 } = {}) {
-  const dt = 1 / fps, out = [];
+function walk(n, moveSec, { fps = 60, gap = 1, v = actor(), after = 0.2, sheet = hero } = {}) {
+  const dt = 1 / fps, out = [], leg = () => legOf(shown(v, sheet), 'walk_side', sheet);
   v.face(1, 0);
   let x = v.gait?.x ?? 0;
   v.gaitStep(x, 0, dt);
   for (let i = 0; i < n; i++, x++) {
-    for (let t = dt; t < moveSec + dt; t += dt) { v.gaitStep(x + Math.min(1, t / moveSec), 0, dt); out.push(legOf(shown(v))); }
-    for (let k = 0; k < gap; k++) { v.gaitStep(x + 1, 0, dt); out.push(legOf(shown(v))); }
+    for (let t = dt; t < moveSec + dt; t += dt) { v.gaitStep(x + Math.min(1, t / moveSec), 0, dt); out.push(leg()); }
+    for (let k = 0; k < gap; k++) { v.gaitStep(x + 1, 0, dt); out.push(leg()); }
   }
   const end = out.length;
-  for (let t = 0; t < after; t += dt) { v.gaitStep(x, 0, dt); out.push(legOf(shown(v))); }
+  for (let t = 0; t < after; t += dt) { v.gaitStep(x, 0, dt); out.push(leg()); }
   return { v, walked: out.slice(0, end), rest: out.slice(end), steps: out.filter((l, i) => l && l !== out[i - 1]) };
 }
 
 // 1. 足の出た絵が、歩いている時間の 45〜80%（前は 0〜5%）。探索の速さ・戦闘の速さ・30 コマ・120 コマのどれでも
-for (const sec of [B.explore.moveSec, 0.22, 0.15]) for (const fps of [30, 60, 120]) {
-  const { walked, steps, rest } = walk(10, sec, { fps });
+for (const [kind, sheet] of KINDS) for (const sec of [B.explore.moveSec, 0.22, 0.15]) for (const fps of [30, 60, 120]) {
+  const { walked, steps, rest } = walk(10, sec, { fps, sheet }), at = `${kind}・1 マス ${sec} 秒・${fps} コマ`;
   const share = walked.filter(Boolean).length / walked.length;
-  assert.ok(share >= 0.45 && share <= 0.8, `1 マス ${sec} 秒・${fps} コマ：足の出た絵が ${Math.round(share * 100)}%`);
-  assert.ok(steps.length >= 4 && steps.every((l, i) => !i || l !== steps[i - 1]), `1 マス ${sec} 秒・${fps} コマ：右足と左足が、順に出る ${steps.join('')}`);
-  assert.equal(rest.at(-1), null, '止まったら、立ち姿');
+  assert.ok(share >= 0.45 && share <= 0.8, `${at}：足の出た絵が ${Math.round(share * 100)}%`);
+  assert.ok(steps.length >= 4 && steps.every((l, i) => !i || l !== steps[i - 1]), `${at}：右足と左足が、順に出る ${steps.join('')}`);
+  assert.equal(rest.at(-1), null, `${at}：止まったら、立ち姿`);
 }
 
 // 2. 1 マスだけの移動でも、すぐ足が出る。続けて 1 マスずつなら、反対の足
-{
+for (const [kind, sheet] of KINDS) {
   const v = actor(), seen = [];
-  for (let i = 0; i < 4; i++) { const r = walk(1, 0.22, { v }); assert.ok(r.walked[0], '動き出した、そのコマから足が出る'); seen.push(r.steps.join('')); }
-  assert.deepEqual(seen, ['A', 'B', 'A', 'B']);
+  for (let i = 0; i < 4; i++) { const r = walk(1, 0.22, { v, sheet }); assert.ok(r.walked[0], `${kind}：動き出した、そのコマから足が出る`); seen.push(r.steps.join('')); }
+  assert.deepEqual(seen, ['A', 'B', 'A', 'B'], kind);
 }
 
 // 3. ポーズ中（時間が進まない）は、そのままの絵。遠くへ動いたとき（階の移動）は、歩かない
-{
-  const { v } = walk(1, 0.22, { after: 0 });
+for (const [kind, sheet] of KINDS) {
+  const { v } = walk(1, 0.22, { after: 0, sheet });
   v.gaitStep(1.4, 0, 1 / 60);
-  const f = shown(v);
+  const f = shown(v, sheet);
   for (let i = 0; i < 60; i++) v.gaitStep(1.4, 0, 0);
-  assert.equal(shown(v), f, 'ポーズ中は、絵が変わらない');
+  assert.equal(shown(v, sheet), f, `${kind}：ポーズ中は、絵が変わらない`);
   v.gaitStep(20, 8, 1 / 60);
   assert.equal(v.moving, false, '階の移動は、歩きではない');
 }
@@ -64,14 +68,12 @@ for (const sec of [B.explore.moveSec, 0.22, 0.15]) for (const fps of [30, 60, 12
 // 4. 斜め：斜めの絵があれば使い、無ければ横の絵。攻撃などの向き（facing）は 4 方向のまま
 {
   const v = actor();
-  const { walk_diag_down: _d, walk_diag_up: _u, ...four } = T;
-  const none = { meta: { ...hero.meta, tags: four } };   // 斜めの絵がまだ無い子
-  const diag = { meta: { ...hero.meta, tags: { ...four, walk_diag_down: { from: 90, to: 93, fps: 6, loop: true }, walk_diag_up: { from: 94, to: 97, fps: 6, loop: true } } } };
+  const diag = { meta: { ...hero.meta, profile: undefined, tags: { ...four, walk_diag_down: { from: 90, to: 93, fps: 6, loop: true }, walk_diag_up: { from: 94, to: 97, fps: 6, loop: true } } } };
   for (const [dx, dy, facing, from] of [[1, 1, 'right', 90], [-1, 1, 'left', 90], [1, -1, 'right', 94], [-1, -1, 'left', 94], [1, 0, 'right', T.walk_side.from], [0, -1, 'up', T.walk_up.from], [0, 1, 'down', null]]) {
     v.face(dx, dy);
     assert.equal(v.facing, facing);
     if (from != null) assert.equal(v.standingFrame(diag), from, `向き ${dx},${dy} の立ち姿`);
-    assert.equal(v.standingFrame(none), dx ? T.walk_side.from : dy < 0 ? T.walk_up.from : v.standingFrame(none), '斜めの絵が無ければ、横の絵');
+    assert.equal(v.standingFrame(plain), dx ? T.walk_side.from : dy < 0 ? T.walk_up.from : v.standingFrame(plain), '斜めの絵が無ければ、横の絵');
     v.gaitStep(0, 0, 0.016); v.gaitStep(0.1, 0, 0.016);
     if (from != null) assert.ok([from + 1, from + 3].includes(v.walkFrame(diag)), `向き ${dx},${dy} の歩き`);
     v.moving = false; v.gait = null;
@@ -113,7 +115,7 @@ for (const sec of [B.explore.moveSec, 0.22, 0.15]) for (const fps of [30, 60, 12
 // 6. コマごとの左右のずれ：左向きでは、反対へ戻す。シートの JSON は、絵のとおり（絵を組み込み直したら書き直される）
 {
   const f = T.walk_side.from + 1;
-  const sheet = { meta: { ...hero.meta, walkDx: { [f]: 8 } }, img: null };
+  const sheet = { meta: { ...hero.meta, profile: undefined, walkDx: { [f]: 8 } }, img: null };
   const v = actor();
   Object.defineProperty(v, 'sheet', { get: () => sheet });
   const xs = [];

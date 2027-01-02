@@ -92,7 +92,10 @@ export const talentMethods = {
         u.cheerUntil = Math.max(u.cheerUntil ?? -1, turnOf(this) + share.turns);
         if (seen(this, u)) thread(this, this.upAt(e, 40), this.upAt(u, 40), main, 0.1, 0.7);
       }
-      if (list.length) this.talentPop(e, 'share', { always: true });
+      if (list.length) {
+        this.talentPop(e, 'share', { always: true });
+        if (e.speciesId === 'bustOnee') this.emit('maidReaction', { unit: e, kind: 'share' });
+      }
     }
     const mana = this.talentOf(e, 'mana');
     if (mana && this.loseManaFraction(mana.rate, e) > 0) this.talentPop(e, 'mana');

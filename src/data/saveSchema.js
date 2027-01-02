@@ -1,4 +1,5 @@
 // File: src/data/saveSchema.js
+import { PROFILE } from './balance/profile.js';
 import { HERO_LEVEL_MAX } from './balance/battle.js';
 import { MANA } from './balance/mana.js';
 import { selectedWeapon } from './weapons.js';
@@ -43,6 +44,7 @@ export const DEFAULT_KEY_BINDINGS = {
 export const saveSchema = {
   version: SAVE_VERSION,
   settings: {
+    bustSize: PROFILE.standard,
     keyBindings: DEFAULT_KEY_BINDINGS,
     decisionTimerScale: 1.0,      // 0.5〜2.0。制限時間の減る速さ。0 で「タイマー停止」
     mouseSensitivity: 1.0,

@@ -42,7 +42,7 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 - **`git add -A`・`git add .` を使わない。** ルートには、公開してはいけない資料（参考の文章・画像・音声・動画）が大量にある。`git add -u` と、自分が作ったファイルの名前だけ。
 - **`git clean`・`git checkout .`・`git reset --hard`・`git stash` を使わない。** ほかの担当の、まだコミットしていない変更が消える。
 - 自分が書いていない変更を、戻さない・整えない。ぶつかったら、残したまま利用者に知らせる。
-- 資料のフォルダとファイルを、読まない・動かさない・消さない（使ってよい物は、利用者がそのつど言う）。`mdungeon_pack/` は凍結。
+- ゲーム制作のために利用者が置いた参考資料は、依頼との関連性と内容を個別に判断して閲覧できる。資料の移動・削除・公開はしない。`mdungeon_pack/` は凍結。
 - `src/ui/chestArt.js` の `HANDS_ON` を `true` にしない。
 
 ## 文字と改行（Windows）
@@ -71,7 +71,7 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 | 難しさ | [docs/difficulty.md](docs/difficulty.md) | **いまは調整しない**（要素がそろってから、まとめて合わせる）。足したステージが進めなくならないかだけ見る |
 | 我慢・防御・限界 | [docs/defense.md](docs/defense.md)・[docs/limit.md](docs/limit.md) | 我慢を削る所は `defMul` を通す。経験値を吸われる量を減らすしくみは作らない。主人公は Lv1 で経験値も 0 になると敗北。絶頂ごとに最大魔力の 20% を失う |
 | 敵の動き | [docs/enemy-approach.md](docs/enemy-approach.md)・[docs/entrances.md](docs/entrances.md) | 体が着いてから攻める。わけのない瞬間移動をさせない |
-| ドット絵 | [GAME_UNDERSTANDING.md](GAME_UNDERSTANDING.md)・`docs/girls/prompts/` | 絵を描くのは GPT。背の高さを変えない。頬の赤みを頼まない。横を向いているあいだは、伸び縮み・傾きをつけない（[docs/sprite-life.md](docs/sprite-life.md)） |
+| ドット絵 | [GAME_UNDERSTANDING.md](GAME_UNDERSTANDING.md)・`docs/girls/prompts/` | 絵を描くのは GPT。**主人公（`hero.a`）は立体から書き出した絵**で、描き直しを頼まない（[docs/hero-3d.md](docs/hero-3d.md)）。背の高さを変えない。頬の赤みを頼まない。横を向いているあいだは、伸び縮み・傾きをつけない（[docs/sprite-life.md](docs/sprite-life.md)） |
 | クリックで歩く | [docs/click-walk.md](docs/click-walk.md) | クリックを無視しない。行けないときは、わけを出す |
 
 利用者の決定で取り除いたもの。もう一度作らない・提案しない：

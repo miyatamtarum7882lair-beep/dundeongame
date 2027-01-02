@@ -202,7 +202,7 @@ export const indirectMethods = {
     const { e, skillId, def, attr, indirect: type } = pl;
     const T = INDIRECT_TIMING[type];
     const col = this.theme(e).main;
-    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
+    this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt, skillId, indirect: type });
     this.skillKindFx?.(e, skillId);
     // 帯：部位の印も、一枚絵のカットインも出さない（その場で起きることを、見せる）
     if (def.ultimate) this.stage?.note?.('ultimate');
@@ -295,4 +295,3 @@ export const indirectMethods = {
     };
   }
 };
-

@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { MOTIONS_BY_ID, SPRITE_SOURCES } from '../src/data/motions.js';
+import { frameAt } from '../src/ui/spriteSheet.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = process.env.SPRITE_OUT || path.join(ROOT, 'public', 'assets', 'sprites');
@@ -25,11 +26,11 @@ const GROUPS = [
   { base: ['walk_up'], more: [], tags: ['attack_up', 'bind_up', 'stand_up'] }
 ];
 
-const half = (d, W, sheetW, H, at) => {   // 半分に縮めた、赤・緑・青（透明は、暗い色）
+const half = (d, W, sheetW, H, [left, top]) => {   // 半分に縮めた、赤・緑・青（透明は、暗い色）。left・top：そのコマの左上（段に分けたシートがあるので、frameAt で出す）
   const w = W >> 1, h = H >> 1, out = new Float32Array(w * h * 3), a = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let n = 0; const s = [0, 0, 0];
-    for (let q = 0; q < 4; q++) { const k = ((y * 2 + (q >> 1)) * sheetW + at * W + x * 2 + (q & 1)) * 4; if (d[k + 3] > 128) { n++; for (let c = 0; c < 3; c++) s[c] += d[k + c]; } }
+    for (let q = 0; q < 4; q++) { const k = ((top + y * 2 + (q >> 1)) * sheetW + left + x * 2 + (q & 1)) * 4; if (d[k + 3] > 128) { n++; for (let c = 0; c < 3; c++) s[c] += d[k + c]; } }
     a[y * w + x] = n > 1; for (let c = 0; c < 3; c++) out[(y * w + x) * 3 + c] = n ? s[c] / n : -40;
   }
   return { w, h, out, a };
@@ -68,7 +69,7 @@ function match(t, f) {   // いちばん合う倍率と、合い方（−1〜1�
 /** 1 枚のシートの結果：[{ mid, k 描いたコマの番号（0 から）, scale 頭の大きさ, fit 合い方, tall 高さ（待機に対して）, fix 直す倍率（直さないときは 1）, sure }] */
 export async function measureHeads(name, dir = DIR) {
   const j = JSON.parse(fs.readFileSync(path.join(dir, `${name}.json`), 'utf8')), { data, info } = await sharp(path.join(dir, `${name}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const memo = new Map(), at = (i) => { if (!memo.has(i)) memo.set(i, half(data, j.frameW, info.width, j.frameH, i)); return memo.get(i); };
+  const memo = new Map(), at = (i) => { if (!memo.has(i)) memo.set(i, half(data, j.frameW, info.width, j.frameH, frameAt({ meta: j }, i))); return memo.get(i); };
   const rows = [], tallOf = (i) => { const f = at(i); let a = -1, b = 0; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.a[y * f.w + x]) { if (a < 0) a = y; b = y; } return b - a + 1; }, idleTall = tallOf(j.tags.idle.from);
   for (const [gi, g] of GROUPS.entries()) {
     if (!j.tags[g.base[0]]) continue;

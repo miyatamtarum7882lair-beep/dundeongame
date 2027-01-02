@@ -3,6 +3,7 @@
 //   ここは、ほかの src/app のファイル（state.js のほか）を取り込まない。取り込むと、作る順がくずれる
 import { installRichTheme } from '../ui/richTheme.js';
 import { loadSave } from '../core/storage.js';
+import { setProfileSizeProvider } from '../ui/profileSheet.js';
 import { setLookProvider, setSheetPins } from '../ui/spriteSheet.js';
 import { getGirlLook } from '../data/girlLooks.js';
 import { GameClock } from '../core/timer.js';
@@ -42,6 +43,7 @@ installRichTheme();   // 2026-12-15：画面（DOM）の共通の見た目（ボ
 export const save = loadSave();
 // 子ごとの見た目（髪型・髪の色）：ドット絵は、セーブに選んである見た目で描く
 setLookProvider((id) => getGirlLook(save.persistent, id));
+setProfileSizeProvider(() => save.settings.bustSize);
 export const clock = new GameClock();
 export const audio = new AudioEngine(B);
 

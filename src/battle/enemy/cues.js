@@ -1,5 +1,6 @@
 // File: src/battle/enemy/cues.js
 // 敵の技の合図と声：合図の順番、技の名前の札、出会い・勝ちほこりのセリフ
+import { PROFILE, PROFILE_MOOD } from '../../data/balance/profile.js';
 import { SKILL_DEFS } from '../../data/skills.js';
 import { STAGE_FX } from '../stageFx.js';
 import { familiarLineFor } from '../../data/enemyDialogue.js';
@@ -56,8 +57,10 @@ export const enemyCueMethods = {
     const b = this.body(u);
     const h = this.head(u);
     this.speak(u, familiarLineFor(u.speciesId, tier));
+    const maid = u.speciesId === PROFILE.id;
+    if (maid) this.emit('maidReaction', { unit: u, kind: 'return', tier });
     this.emit('log', 'enemyRemembers', { name: u.name, count: defeats });
-    this.fx({ type: 'burst', x: h.x, y: h.y, shapes: ['heart', 'heartLine'], colors: [theme.main, theme.glow, theme.accent],
+    this.fx({ type: 'burst', x: h.x + (maid ? PROFILE_MOOD.heartSide : 0), y: h.y + (maid ? PROFILE_MOOD.heartDown : 0), shapes: ['heart', 'heartLine'], colors: [theme.main, theme.glow, theme.accent],
       count: 6 + tier * 8, speed: [40, 120 + tier * 60], size: [5, 9 + tier * 2], life: 1.0, gravity: -40, glow: tier > 0 });
     if (tier >= 1) this.fx({ type: 'glyph', x: b.x, y: b.y + 42, style: 'heart', color: theme.main, sub: theme.glow, r: 40 + tier * 12, life: 1.6 });
     if (tier >= 2) this.fx({ type: 'wash', color: theme.main, alpha: 0.18, life: 1.2 });

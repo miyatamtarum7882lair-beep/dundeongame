@@ -84,15 +84,15 @@ const reachX = ({ il, ir, L, R }, gx) => { const wide = ir - il + 1, hide = wide
 
 /**
  * 視線を動かした 1 コマぶんの画素。gx −2〜2（右が ＋）・gy −1〜1（下が ＋）。絵の向きのまま（反転は、描くとき）
- *   下を見るときは、まつげも 1 画素下がる。上を見るときは、まつげも 1 画素上がる
+ *   上下を見るときはまつげも 1 画素動く。まぶたの開きをコマごとに描いた fixedLids の絵では、ひとみの中だけを動かす
  *   返す：{ d, dyed, boxes（動いた目の枠） } か null（動かせる目が無い）。dyed：髪の色を替えたあとの画素（同じ所を、同じに動かす）
  */
-export function turnEyes(d, w, h, boxes, face, hair, dyed, gx, gy) {
+export function turnEyes(d, w, h, boxes, face, hair, dyed, gx, gy, fixedLids = false) {
   const out = new Uint8ClampedArray(d), tint = dyed ? new Uint8ClampedArray(dyed) : null, moved = [];
   const irises = boxes.map((box) => findIris(d, w, h, box, face, hair));
   if (irises.includes(null)) return null;   // 片目だけが動くと、寄り目に見える
   for (const [n, box] of boxes.entries()) {
-    const I = irises[n], now = shift(I, gx, gy);
+    const I = irises[n], now = shift(I, gx, gy, fixedLids);
     if (!now.size) continue;
     const { X, Y, W } = I.E;
     for (const [k, c] of now) { const i = ((Y + ((k / W) | 0)) * w + X + (k % W)) * 4; for (let q = 0; q < 3; q++) { out[i + q] = Math.round(c[q]); if (tint) tint[i + q] = c[3] == null ? out[i + q] : dyed[c[3] * 4 + q]; } }
@@ -102,7 +102,7 @@ export function turnEyes(d, w, h, boxes, face, hair, dyed, gx, gy) {
 }
 
 /** 1 つの目：変わる画素の一覧（目の所の中の番号 → 色） */
-function shift(I, gx, gy) {
+function shift(I, gx, gy, fixedLids) {
   const { E, il, ir, L, R, rows, white, px, tall, cols, more } = I, { X, Y, W, H, isHair, solid } = E;
   const now = new Map(), key = (x, y) => y * W + x, get = (x, y) => now.get(key(x, y)) ?? px(x, y);
   const can = (x, y) => x >= 0 && y >= 0 && x < W && y < H && solid(X + x, Y + y) && !isHair(X + x, Y + y);
@@ -120,6 +120,15 @@ function shift(I, gx, gy) {
     for (let y = r[0]; y <= r[1]; y++) put(x, y, inside ? at(s, y) : bare(x, y, y - r[0]));
   }
   if (!gy || tall < 3) return now;
+  // 上下のまぶたは元のコマにある。横に動かしたあとの虹彩だけを、列ごとの白目の内側でずらす。
+  if (fixedLids) {
+    for (const [x, [top, bottom]] of rows) {
+      if (x < il + dx || x > ir + dx || bottom <= top) continue;
+      const start = gy > 0 ? bottom : top, end = gy > 0 ? top : bottom, toward = Math.sign(gy);
+      for (let y = start; y !== end; y -= toward) put(x, y, get(x, y - toward));
+    }
+    return now;
+  }
   const live = cols.filter((c) => rows.has(c.x)), was = new Map(); for (const { x, a, b } of live) for (let y = a; y <= b; y++) was.set(key(x, y), get(x, y));
   if (gy > 0) {
     for (const { x } of live) { const [o, b] = rows.get(x); for (let y = b; y > o; y--) put(x, y, was.get(key(x, y - 1))); }

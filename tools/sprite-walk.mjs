@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
-import { cutFrame, readSheet, sheetJson } from './sprite-eyes.mjs';
+import { cutFrame, fromModel, readSheet, sheetJson } from './sprite-eyes.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
 export const WALK_TAGS = ['walk_down', 'walk_up', 'walk_side', 'walk_diag_down', 'walk_diag_up'];
@@ -59,6 +59,7 @@ export function walkDxOf(sheet) {
 /** 測って、JSON に書く。check：書かない。返す：変わったか */
 export async function writeWalk(id, { dir = DIR, check = false } = {}) {
   const sheet = await readSheet(id, dir);
+  if (fromModel(sheet.meta)) return false;
   const next = walkDxOf(sheet);
   if (JSON.stringify(sheet.meta.walkDx ?? {}) === JSON.stringify(next)) return false;
   if (!check) {

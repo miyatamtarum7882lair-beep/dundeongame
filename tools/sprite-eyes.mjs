@@ -185,9 +185,12 @@ export async function readSheet(id, dir = DIR) {
   return { id, meta, data, W: info.width };
 }
 
+/** 立体から書き出した絵のシートか（段に分けてある。docs/hero-3d.md）。目の場所・歩きのずれ・立ち姿は、書き出すときに入れてあるので、ここの道具では書き直さない */
+export const fromModel = (meta) => Boolean(meta.profile);
+
 export function cutFrame({ meta: { frameW: w, frameH: h }, data, W }, f) {
   const d = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++) d.set(data.subarray((y * W + f * w) * 4, (y * W + f * w + w) * 4), y * w * 4);
+  const C = Math.floor(W / w), o = Math.floor(f / C) * h, l = (f % C) * w; for (let y = 0; y < h; y++) d.set(data.subarray(((o + y) * W + l) * 4, ((o + y) * W + l + w) * 4), y * w * 4);
   return { w, h, d };
 }
 
@@ -439,6 +442,7 @@ const gap = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) **
 /** シートの JSON に、目の場所を書き足す（透けた瞳があれば、絵も直す）。変わったら true */
 export async function writeEyes(id, { dir = DIR, dry = false } = {}) {
   const sheet = await readSheet(id, dir);
+  if (fromModel(sheet.meta)) return false;
   const { eyes: e0, face: f0, hair: h0, ...meta } = sheet.meta;
   let got = eyesOfSheet({ ...sheet, meta });
   const filled = fillIris(sheet, got.eyes);

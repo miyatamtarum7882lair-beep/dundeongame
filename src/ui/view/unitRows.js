@@ -1,5 +1,6 @@
 // File: src/ui/view/unitRows.js
 // DungeonView のメソッド：キャラを、奥の行から順に描く。体の輪郭・小さくなった姿・待ちぶせの影・お茶の席
+import { PROFILE_ACTING } from '../../data/balance/profile.js';
 import { drawStatuePedestal, drawBaseProp } from '../basePropsView.js';
 import { treeComplete } from '../../battle/skillTree.js';
 import { drawCompleteAura, drawPerfectAura, drawEliteAura, eliteTint, drawGirlGlow, unitBox } from './unitAuras.js';
@@ -20,6 +21,8 @@ import { tileFeet } from '../../dungeon/gridMath.js';
 import { WARP_OUT, WARP_IN } from '../../dungeon/unit.js';
 import { viewZoom } from '../viewZoom.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
+import { canLight } from '../spriteRim.js';
+import { rimAt } from '../life/lean.js';
 import { nowSec } from '../../core/util.js';
 
 /** 完全体（冒険者を吸収しきった子。2026-12-02）：足もとに金と桃色の二重の冠の輪・体のまわりに立ちのぼる光 */
@@ -28,7 +31,7 @@ export const MANSION_BOX = { mx: 1.25, back: 1.25, front: 1.25 };   // 屋敷の
 /** キャラと、体のまわりの物 */
 export const unitRowMethods = {
   /** キャラの体：オーラ・絵（透明化・残像・小さくされた主人公）・胸元の光。v.x, v.y は足もと（いまの座標） */
-  drawUnitBody(g, d, v, exp, time) {
+  drawUnitBody(g, d, v, exp, time, options = null) {
     const B = this.B;
     // 2026-12-20：捧げの泉の中・部位の祭壇の上の子は、ここでは描かない。泉・祭壇の絵（ui/worldOverlays.js。キャラの上の層）が、
     //   水に浸かった姿・寝台に乗った姿で、描き直す（ここでも描くと、二重に見える）
@@ -87,9 +90,9 @@ export const unitRowMethods = {
       g.translate(fx, fy);
       g.scale(sc, sc);
       g.translate(-fx, -fy);
-      v.draw(g);
+      v.draw(g, options);
       g.restore();
-    } else v.draw(g);
+    } else v.draw(g, options);
     // お腹のドレインスライム（2026-12-02）：主人公のお腹に、育っていくゼリー（小さくされていれば、いっしょに小さく）
     if (d.unit.kind === 'hero') {
       const sl = exp.save?.currentRun?.drainSlime;
@@ -421,7 +424,9 @@ export const unitRowMethods = {
           if (gl.slide.dy && !gl.slide.dx) g.scale(1 + 0.06 * lean, 1 - 0.08 * lean);   // 縦に滑る：少し沈みこむ
         } else if (rush) { g.rotate(rush.rot); g.scale(rush.x, rush.y); }   // 走る・突進：前のめり
         g.translate(-q.x, -q.y);
-        this.drawUnitBody(g, d, v, exp, time);
+        // ここだけが本体。残像・鏡・輪郭用の別描画に灯りを持ち越さない。
+        const light = rimAt(u0, time);
+        this.drawUnitBody(g, d, v, exp, time, light && canLight(u0, g.globalAlpha, exp.units) ? { rimLight: light } : null);
         g.restore();
         // 2026-12-17：分身の術（battle/combatSkillOwn.js）：本体の姿が、ゆらっと左右にぶれる（薄い姿が 2 つ、ずれては戻る）
         const sh = d.unit.cloneShimmer;
@@ -441,7 +446,8 @@ export const unitRowMethods = {
         });
       }
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
-      const oh = this.B.tile.spriteH * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）
+      const gap = v.acting && !v.still ? PROFILE_ACTING.labelGap : 0;
+      const oh = (this.B.tile.spriteH + gap) * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）
       if (d.unit.kind === 'enemy' && !d.unit.cloaked && !(d.unit.fallK > 0)) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh, lvDiff });   // lvDiff：主人公から見た床の高さの差（段。名札の「▼下・▲上」）・s：遠近の大きさ（ui/spriteClear.js）
       else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh });
       else if (d.unit.kind === 'hero') this.heroSpot = { x: o.x, y: o.y, h: oh };   // 名札が、主人公の顔にかからないように（layoutOverlays。2026-12-22）

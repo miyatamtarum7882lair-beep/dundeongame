@@ -10,6 +10,7 @@
 | [../AGENTS.md](../AGENTS.md) | どの AI にも共通の決まり（命令・してはいけないこと・分野ごとの決まり） | 2026-12-31 |
 | [teamwork.md](teamwork.md) | Codex・Claude Code・Muse・GPT で分けて進めるときの決まり（別の作業場所・分け方・頼み方） | 2026-12-29 |
 | [cheat-hero/README.md](cheat-hero/README.md) | チート勇者の作り直し。**仕事 6 まで実装。仕事 7（音）は、Codex の版を取り下げて作り直した（続き 112。[se-master.md](se-master.md)）。** Lv9999 とウェブ全部開放で始まり、レベルが体力の代わり。魔力・ゲージ・勇者のウェブ・雪辱ポイント・はじめから・結末・アイテム・音の 7 つの仕事（Codex 向け） | 2026-12-31 |
+| [sprite-upgrade/README.md](sprite-upgrade/README.md) | ドット絵の動きと光の向上（仕事 1 は実装済み・確認待ち）：灯りの側の縁を光らせる・向き替えに斜めの絵をはさむ。主人公の歩きと攻撃の描き直し（仕事 3・4）は、立体から書き出した絵にしたので、やめた。測った数と、使わないと決めた道具 | 2027-01-02 |
 | [rework-plan.md](rework-plan.md) | 作り直しの方針（敵の女の子・ドット絵・スキルウェブ・RP）。新しいチャットへの引き継ぎ | 2026-12-01 |
 | [webgl-plan.md](webgl-plan.md) | 描画を WebGL へ移す計画（絵は Canvas 2D、遠近の貼り付けだけ GPU） | 2026-12-04 |
 
@@ -70,8 +71,9 @@
 | [girls/variety-ideas.md](girls/variety-ideas.md) | 髪型の種類（45 種類。足した形と、使う子）と、2 つ目の髪型のときの着がえ（お城の組の 20 人） | 2026-12-31 |
 | [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |
 | [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |
-| [sprite-life.md](sprite-life.md) | まばたき・視線（だれを見るか）・髪の揺れ・動きに反応する髪・目を細める | 2026-12-31 |
-| [hero-blade.md](hero-blade.md) | 主人公の攻撃：腕と当たりの時刻・刃の絵（三日月・突き）・連撃の向き・6 コマの攻撃 | 2026-12-31 |
+| [sprite-life.md](sprite-life.md) | まばたき・視線（だれを見るか）・髪の揺れ・動きに反応する髪・目を細める・屋内の縁の光 | 2027-01-01 |
+| [hero-3d.md](hero-3d.md) | 主人公の絵：Blender の立体から書き出したドット絵。歩き 12 枚・攻撃 10 枚・息をする立ち姿。シートの形・直しかた・手で描いた絵への戻しかた | 2027-01-02 |
+| [hero-blade.md](hero-blade.md) | 主人公の攻撃：腕と当たりの時刻・刃の絵（三日月・突き）・連撃の向き・10 コマの攻撃 | 2027-01-02 |
 | [hair-eye-plan.md](hair-eye-plan.md) | 髪型・前髪・目・顔の大きさのそろえ方、使う手の左右（組み込むとき、大きすぎる頭だけ縮める） | 2026-12-30 |
 | [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
 | [girls/prompts/remake/README.md](girls/prompts/remake/README.md) | 4 頭身に近づける描き直し 20 人の依頼文と見本の絵（`node tools/remake-docs.mjs` で作り直す） | 2026-12-30 |

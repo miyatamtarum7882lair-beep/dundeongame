@@ -3,7 +3,10 @@
 //   ・腕が出た瞬間に刃が走り、当たる時刻に、数字・のけぞり・音・ヒットストップがそろう（前は、腕が出る前に当たっていた）
 //   ・続けて振ると、向きが入れ替わる。連撃の最後の一撃は大きい
 //   ・刃の絵：当たる時刻には、いちばん大きい形。そのあと、減っていくだけで、点滅しない。透かさない
+//   ・槍は、どの向きでも、打ち出したこぶしを通る（2027-01-02。主人公の絵を描き直したら、ここで見つかる）
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import sharp from 'sharp';
 import { plainFloor } from './testFixtures.mjs';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -11,7 +14,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { TILE, DECO } from '../src/dungeon/tiles.js';
 import { SpriteActor } from '../src/ui/spriteActor.js';
 import { bladeAt, bladeItems, bladeLife, bladePixels } from '../src/ui/fx/blade.js';
-import { BLADE_COLORS, BLADE_SHAPES } from '../src/data/bladeLooks.js';
+import { BLADE_COLORS, BLADE_SHAPES, PIERCE } from '../src/data/bladeLooks.js';
 import { fxLayerOf } from '../src/ui/battleFx.js';
 import { recoilWait } from '../src/ui/recoil.js';
 
@@ -152,8 +155,32 @@ for (const [id, list] of Object.entries(BLADE_COLORS)) { assert.equal(list.lengt
   assert.deepEqual(make('cut', 0, 1).map(fxLayerOf), ['hit']);
   assert.deepEqual(make('whirl', 1, 0).map(fxLayerOf), ['over', 'hit'], '回る刃は、奥の半分だけ、体のうしろ');
   assert.deepEqual(make('cut', -1, 0).map((i) => [i.mirror, i.cx < 0]), [[true, true]], '左へ');
-  const [up] = make('pierce', 0, -1), [side] = make('pierce', 1, 0);
-  assert.equal(up.spec.tilt, -90);
-  assert.ok(side.spec.tilt === 0 && side.spec.len > 64);
+  const [up] = make('pierce', 0, -1), [side] = make('pierce', 1, 0), [down] = make('pierce', 0, 1);
+  assert.ok(Math.abs(up.spec.tilt + 90) <= 30 && Math.abs(down.spec.tilt - 90) <= 30, '奥へは上、手前へは下（ねらいへ、少しだけ傾く）');
+  assert.ok(side.spec.tilt === 0 && side.spec.len > 48);
+  // 槍は、打ち出したこぶしを通る：絵の、こぶしのまん中を測って比べる（1 ドット = 0.5・体のまん中は、足の裏から 44。刃は体の高さの大きさで描くので、絵より 1 割ほど小さい）
+  //   fist は当たりのコマ、pull は腕が出はじめるコマ（間のコマがあるシートだけ）。前は、肌の点があるかだけを見ていたので、こぶしが 4〜11 画素ずれても通った
+  const sheet = JSON.parse(fs.readFileSync('public/assets/sprites/hero.a.json', 'utf8')), { data, info } = await sharp('public/assets/sprites/hero.a.png').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (const way of ['side', 'up', 'down']) {
+    const more = sheet.tags[`attack_${way}_more`], n = more?.at ? more.from + more.at.indexOf(S.hit) - 1 : sheet.tags[`attack_${way}`].to, cols = info.width / sheet.frameW;
+    const [fx, fy] = PIERCE[way].fist, { pull } = PIERCE[way];
+    /** コマ f の (x, y) のそばにある、肌の色のかたまりのまん中（指の線で切れているので、2 画素までの切れ目はつなぐ） */
+    const fistAt = (f, x, y) => {
+      const ox = (f % cols) * sheet.frameW, oy = Math.floor(f / cols) * sheet.frameH, seen = new Set(), q = [], got = [];
+      const skin = (i, j) => { if (i < 0 || j < 0 || i >= sheet.frameW || j >= sheet.frameH) return false; const [r, g, b, a] = data.subarray(((oy + j) * info.width + ox + i) * 4); return a > 128 && r > 205 && g > 140 && b > 105 && r > b + 25; };
+      const push = (i, j) => { const k = j * sheet.frameW + i; if (!seen.has(k) && skin(i, j)) { seen.add(k); q.push([i, j]); } };
+      for (let d = 0; d <= 8 && !q.length; d++) for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) if (!q.length) push(Math.round(x) + i, Math.round(y) + j);
+      while (q.length) { const [i, j] = q.pop(); got.push([i, j]); for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) push(i + u, j + v); }
+      return got.length >= 40 ? [0, 1].map((k) => got.reduce((s, p) => s + p[k], 0) / got.length) : null;
+    };
+    for (const [what, f, [u, v], most] of [['当たり', n, [fx, fy], 4], ...(more?.at ? [['腕が出るとき', more.from + more.at.indexOf(S.wind) - 1, [fx + pull[0], fy + pull[1]], 6]] : [])]) {
+      const x = 80 + (u * 2) / 1.1, y = 191 - 88 + (v * 2) / 1.1, c = fistAt(f, x, y);
+      assert.ok(c && Math.hypot(c[0] - x, c[1] - y) <= most, `槍（${way}）・${what}：こぶしの場所が、絵と合わない（表 ${Math.round(x)}, ${Math.round(y)}・絵 ${c?.map(Math.round)}。コマ ${f}。data/bladeLooks.js の PIERCE）`);
+    }
+    for (const [dx, dy] of way === 'side' ? [[1, 0], [-1, 0], [1, 1], [1, -1]] : way === 'up' ? [[0, -1]] : [[0, 1]]) {
+      const [it] = make('pierce', dx, dy), a = it.spec.tilt * Math.PI / 180, u = fx - it.shift[0], v = fy - it.shift[1];
+      assert.ok(Math.abs(u * Math.sin(a) - v * Math.cos(a)) < 1 && u * Math.cos(a) + v * Math.sin(a) >= -0.01 && Math.hypot(u, v) < it.spec.len * 0.5, `槍（${dx}, ${dy}）：こぶしを通る`);
+    }
+  }
 }
-console.log('主人公の刃：当たる時刻・連撃の向き・形 OK');
+console.log('主人公の刃：当たる時刻・連撃の向き・形・槍がこぶしから出ること OK');

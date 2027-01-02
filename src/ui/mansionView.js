@@ -3,7 +3,7 @@
 //   部屋ごとに床の色と模様が変わる（玄関ホールの赤絨毯・客室の薔薇色・大食堂の大理石の市松・大浴場のタイル・研究室の石・書庫の板・庭園の芝・社の石畳）
 //   廊下は寄せ木。壁は、壁紙（深い葡萄色に、細い縦縞）と腰板
 import { MANSION_ROOMS, MANSION_CORRIDOR } from '../data/mansionRooms.js';
-import { getSpriteSheet, isMirrored } from './spriteSheet.js';
+import { getSpriteSheet, isMirrored, frameAt } from './spriteSheet.js';
 import { drawShrineFloor } from './shrine3d.js';
 import { drawLibraryFloor, drawDeskFlat } from './library3d.js';
 import { drawBathFloor } from './bath3d.js';
@@ -397,8 +397,9 @@ function paintGirlPortrait(g, kiss, sheet) {
   const bodyH = frameH - pad;
   const sw = Math.round(bodyH * (64 / 96) * 0.625);
   const sh = Math.round(bodyH * 0.52);
-  const sx = f0 * frameW + Math.round((frameW - sw) / 2);
-  const sy = Math.round(pad + bodyH * 0.04);
+  const [x0, y0] = frameAt(sheet, f0);
+  const sx = x0 + Math.round((frameW - sw) / 2);
+  const sy = y0 + Math.round(pad + bodyH * 0.04);
   const k = 1.2 / (sheet.meta.scale ?? 1);   // 細かいシート（scale > 1）は、64×96 のときと同じ大きさに
   g.imageSmoothingEnabled = k < 1;
   const turn = isMirrored(sheet, f0);   // 枠のまん中（x = 30）で、左右に返す

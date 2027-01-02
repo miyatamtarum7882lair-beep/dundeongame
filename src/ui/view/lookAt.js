@@ -3,6 +3,7 @@
 //   ・気づいている女の子は、主人公を目で追う。気づいていない子・隠れている子は、あちこちを見る（目の動きが、にせの手がかりにならないように）
 //   ・主人公は、見えているいちばん近い女の子を。仲間・ほかの人は、近くの女の子か、主人公を
 //   ・背中の側（see 度より後ろ）にいる相手は、見えない
+import { readMoods } from '../profileMood.js';
 import { B } from '../../data/balance.js';
 import { levelH, liftAt } from '../../dungeon/levels.js';
 
@@ -37,7 +38,11 @@ export function aimEyes(view, exp) {
   for (const u of exp.units) { const v = view.views.get(u.id); if (v?.spot && u !== hero && u.kind !== 'prop' && u.kind !== 'statue') all.push(at(u, v)); }
   const seen = all.filter((p) => p.u.kind === 'enemy' && p.u.hp > 0 && !calm(p.u) && (map?.isVisible?.(p.u.tx, p.u.ty) ?? true));
   const near = (p, list, range) => { let best = null, d0 = range; for (const q of list) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (q !== p && d < d0) { d0 = d; best = q; } } return best; };
-  const look = (p, q) => { p.v.look = q ? lookTo(p.v.facing, p.v.diag, q.x - p.x, q.y - p.y, { up: q.lift - p.lift, low: q === me && low }, G.see) : null; };
+  const look = (p, q) => {
+    p.v.look = q ? lookTo(p.v.facing, p.v.diag, q.x - p.x, q.y - p.y, { up: q.lift - p.lift, low: q === me && low }, G.see) : null;
+    if (p.v.greeting) p.v.profileRange = p.v.look && q ? Math.hypot(q.x - p.x, q.y - p.y) : null;
+  };
+  if (seen.some(q => q.v.acting)) readMoods(exp, seen, me);
   look(me, near(me, seen, G.range.hero));
   for (const p of all) {
     const girl = p.u.kind === 'enemy';

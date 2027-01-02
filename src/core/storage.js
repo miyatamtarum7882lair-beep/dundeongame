@@ -1,4 +1,5 @@
 // File: src/core/storage.js
+import { bustSize } from '../data/balance/profile.js';
 import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data/saveSchema.js';
 import { restoreHeroWeb, HERO_IDS } from '../data/heroNodes.js';
 import { B } from '../data/balance.js';
@@ -237,6 +238,7 @@ export function migrate(data, { keepLevel = false } = {}) {
     for (const st of Object.values(data.persistent.skillTrees)) if (isPlainObject(st?.pts) && settleLapPoints(st, B)) st.complete = Boolean(st.complete) || Object.values(st.pts).length >= 3 && ['charm', 'cruel', 'tease'].every((b) => stageOfPoints(st.pts[b] ?? 0, B).stage >= B.skillTree.completeAt);
   }
   // 2026-12-28：声の音量を、効果音から分けた。前のセーブでは、聞こえる大きさが変わらないように、効果音の音量を引き継ぐ
+  if (isPlainObject(data.settings)) data.settings.bustSize = bustSize(data.settings.bustSize);
   const vol = data.settings?.volume;
   if (isPlainObject(vol) && vol.voice === undefined && typeof vol.se === 'number') vol.voice = vol.se;
   if (isPlainObject(vol) && vol.amb === undefined && typeof vol.se === 'number') vol.amb = Math.min(vol.se, createDefaultSave().settings.volume.amb);   // 環境音（2026-12-28）：効果音を消している人に、急に鳴り出さないように

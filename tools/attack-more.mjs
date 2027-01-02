@@ -1,6 +1,6 @@
 // File: tools/attack-more.mjs
 // 主人公の横の攻撃を、2 コマから 6 コマに（2026-12-31、利用者の決定）。新しい絵は描いてもらわず、いまある絵を部品に切って、関節で曲げて作る
-//   node tools/attack-more.mjs   … work/hero/a/attack_side_more.png（5 コマ）を作る。そのあと npm run sprite -- build hero a
+//   node tools/attack-more.mjs   … work/hero/a/attack_side_more.png（5 コマ）を作る。そのあと npm run sprite -- build hero a --drawn（--drawn：いまのシートは立体から書き出した絵なので、手で描いた絵のシートにもどすときだけ。docs/hero-3d.md）
 // 流れ：構え（attack_side の 1 枚目。これは、いまの絵のまま）→ 踏み込み → 腕が半分 → 当たり → 振り抜き → 戻し
 //   頭と、腰から下 … attack_side の 2 枚目を、行ごとに左右へずらす。足の裏は動かさない（顔がちらつかない・床の上をすべらない）
 //   胴着           … walk_side の 3 コマ目。肩のふちが、袖をぐるっと囲んでいる。どのコマも同じ胴着なので、脇や肩の色が急に変わらない
@@ -161,5 +161,5 @@ export const strip = async (cells, file, bg = '#ff00ff') => sharp({ create: { wi
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { cells } = await makeCells(); await strip(cells, path.join(DIR, `${MORE}.png`));
-  console.log(`できました：work/hero/a/${MORE}.png（${cells.length} コマ）。次は npm run sprite -- build hero a`);
+  console.log(`できました：work/hero/a/${MORE}.png（${cells.length} コマ）。次は npm run sprite -- build hero a --drawn（立体から書き出したシートを、手で描いた絵のシートにもどす）`);
 }

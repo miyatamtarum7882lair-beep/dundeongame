@@ -4,6 +4,8 @@
 //   p の道具は tools/proof/harness.mjs の open を見る。ページの中の式は、頭に p.G（g・ex・c）を付ける。
 //   足し方：この配列に 1 つ足すだけ。時刻は p.step(秒) で進める（本物の時間で待たない）。
 
+import { rimScene } from './rim.mjs';
+
 /** 主人公のまわりに、動かない相手を置く（敵のターンは、飛ばす） */
 const ring = (cells, { freeze = true, species = 'fallenSister' } = {}) => `
   const h = ex.hero; const sp = ${JSON.stringify(species)};   // 階の顔ぶれに左右されないよう、相手は決めておく
@@ -40,6 +42,7 @@ const HUD_TOP = { x: 0, y: 0, width: 520, height: 150 };     // 左上：魔力�
 const HUD_TUBE = { x: 0, y: 460, width: 700, height: 620 };  // 左下：濃さの管・オーブ
 
 export const SCENES = [
+  rimScene,
   {
     id: 'iris', title: '階に入ったときの幕', stage: null,
     async run(p) {

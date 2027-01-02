@@ -25,6 +25,7 @@ import * as S from '../src/data/spriteStyle.js';
 import { legNote } from '../src/data/legSize.js';
 import { bindFaceLine } from '../src/data/faceTypes.js';
 import { lashLines } from '../src/data/portraitLooks.js';
+import { frameAt } from '../src/ui/spriteSheet.js';
 const { IDEAL_REFS, IDEAL_CHART } = S;
 
 const SPRITES = path.join('public', 'assets', 'sprites');
@@ -86,7 +87,8 @@ async function frameOf(sheet, tag, k = 0) {
   if (!t) return null;
   const i = Math.min(t.to, t.from + k);
   const { frameW: w, frameH: h } = sheet.json;
-  const data = await sharp(sheet.file).extract({ left: i * w, top: 0, width: w, height: h }).ensureAlpha().raw().toBuffer();
+  const [left, top] = frameAt({ meta: sheet.json }, i);   // 段に分けたシートもある
+  const data = await sharp(sheet.file).extract({ left, top, width: w, height: h }).ensureAlpha().raw().toBuffer();
   return { data, w, h };
 }
 

@@ -1,5 +1,6 @@
 // File: src/app/wire/skillFx.js
 // 配線：技の名前・当たり・姿・フラッシュバック（2026-12-27。src/main.js から切り出し）
+import { hearMaid } from '../../ui/profileMood.js';
 import { markDebuffFire } from '../../ui/debuffPanel.js';
 import { bindSideOf } from '../../dungeon/gridMath.js';
 import { getCharmPointsForAttr } from '../../data/charmPoint.js';
@@ -19,6 +20,9 @@ import { statSqueeze, heroWebHud, drainAudio } from '../gaugeViews.js';
 import { hud } from '../mapViews.js';
 import { bindQuietDrops } from './drains.js';
 
+combat.on('maidReaction', (info) => {
+  if (info.unit && exploration.units.includes(info.unit)) hearMaid(dungeonView.viewFor(info.unit), info);
+});
 combat.on('skillName', (info) => {
   skillHud.show(info);
   // 最上位技：帯に、その子の一枚絵を出す
@@ -136,7 +140,7 @@ const ANIM_FALLBACK = { bound: ['beg', 'hit'], beg: ['charm', 'skill_signature']
   skill_sexyPose: ['skill_signature', 'charm'], skill_blowKiss: ['charm'], skill_pinkBreath: ['skill_signature'] };
 const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
 const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'bind_up', 'down']);
-function playAnim({ unit, tag, alt, hold = false, sec = 0, swing = null }) {
+function playAnim({ unit, tag, alt, hold = false, sec = 0, swing = null, skillId, missed, indirect }) {
   const view = dungeonView.viewFor(unit);
   if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
     view.action = null;
@@ -150,6 +154,10 @@ function playAnim({ unit, tag, alt, hold = false, sec = 0, swing = null }) {
   const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold) && !sec;   // hold（2026-12-07）：転ばされた主人公は、倒れたまま。sec（2026-12-26）：秒を決めた姿は、1 回だけ（祈り）
   if (flirt && isCutePose(flirt)) view.playEased(flirt, sec || B.render.cutePoseSec);   // 替わる前に、目を細める（2026-12-31）
   else view.play(shown, { once: !loop, swing });
+  if (view.acting && view.action) {
+    Object.assign(view.action, { skillId, missed, indirect });
+    if (skillId === 'boHug' && tag !== 'skill_tell') view.acting.called = view.time;
+  }
   if (loop && view.action) view.action.loop = true;
   if (sec && view.action) view.action.duration = sec;   // 見せている秒を決める（行商ちゃんの引き止め。2026-12-23）
   const bounce = /^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4;   // 胸・お尻がはずむ（2026-11-30）

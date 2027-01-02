@@ -46,9 +46,9 @@ export function bladePixels(spec, { head, gone }, dot = B.render.blade.dot) {
   const px = new Uint8Array(w * h);
   const aim = ((spec.face === 'up' ? -90 : spec.face === 'down' ? 90 : 0) + (spec.tilt ?? 0)) * RAD;
   if (pierce) {
-    const T = (PIERCE.thick * k) / 2, a = PIERCE.back / dot, c = Math.cos(aim), n = Math.sin(aim);
+    const T = (PIERCE.thick * k) / 2, c = Math.cos(aim), n = Math.sin(aim);
     for (let y = -half; y <= half; y++) for (let x = -half; x <= half; x++) {
-      const u = x * c + y * n, v = Math.abs(y * c - x * n), s = (u - a) / (len - a);
+      const u = x * c + y * n, v = Math.abs(y * c - x * n), s = u / len;
       if (s < 0 || s > head) continue;
       const wide = T * Math.min(1, (1 - s) * 3.2, (head - s) * 5 + 0.1) ** 0.8 * (0.25 + 0.75 * s);   // 刃先は、とがる。手もとは細い
       if (v > wide + 0.35) continue;
@@ -114,8 +114,10 @@ export function bladeItems(e, view) {
   const S = BLADE_SHAPES[e.shape], pierce = e.shape === 'pierce', mirror = e.dx < 0, life = bladeLife();
   const base = { kind: 'blade', look: e.look, mirror, age: 0, life };
   if (pierce) {   // 手もとから、当たる所まで：画面で見た向きと長さ
-    const a = view.toScreen(e.from.x, e.from.y), b = view.toScreen(e.x, e.y), k = view.scaleAt(e.from.x, e.from.y), x = Math.abs(b.x - a.x), y = b.y - a.y;
-    return [{ ...base, cx: e.from.x, cy: e.from.y, shift: PIERCE.hand[e.dx ? 'side' : e.dy < 0 ? 'up' : 'down'], spec: { shape: 'pierce', face: 'side', tilt: Math.round((Math.atan2(y, x) / RAD) / 5) * 5, size: e.size, len: Math.round((Math.hypot(x, y) / k + PIERCE.over) / 8) * 8 } }];
+    const a = view.toScreen(e.from.x, e.from.y), b = view.toScreen(e.x, e.y), k = view.scaleAt(e.from.x, e.from.y), { fist, pull, grip, from, tip } = PIERCE[e.dx ? 'side' : e.dy < 0 ? 'up' : 'down'];
+    const x = Math.abs(b.x - a.x) / k + tip[0] - from[0], y = (b.y - a.y) / k + tip[1] - from[1], tilt = Math.round((Math.atan2(y, x) / RAD) / 5) * 5, c = Math.cos(tilt * RAD), n = Math.sin(tilt * RAD), hold = grip * Math.max(0.3, 1 - Math.abs(n) * 1.4);
+    const len = Math.hypot(x, y) - Math.hypot(fist[0] - from[0], fist[1] - from[1]) + hold + PIERCE.over;
+    return [{ ...base, cx: e.from.x, cy: e.from.y, shift: [fist[0] - c * hold, fist[1] - n * hold], pull, spec: { shape: 'pierce', face: 'side', tilt, size: e.size, len: Math.round(len / 8) * 8 } }];
   }
   const face = e.shape === 'whirl' || e.dx ? 'side' : e.dy < 0 ? 'up' : 'down';
   const at = { cx: e.from.x + (e.x - e.from.x) * S.at, cy: e.from.y + (e.y - e.from.y) * S.at };
@@ -127,15 +129,15 @@ export function bladeItems(e, view) {
   return [{ ...base, ...at, spec, behind: face === 'up' }];
 }
 
-/** it：{ cx, cy, spec, look, mirror 左へ振るか, half 'back' | 'front' | null（ぐるりと回る刃の、体のうしろ・前。境目は、中心から split ドット下）, shift 出どころのずれ } */
+/** it：{ cx, cy, spec, look, mirror 左へ振るか, half 'back' | 'front' | null（ぐるりと回る刃の、体のうしろ・前。境目は、中心から split ドット下）, shift 出どころのずれ・pull 当たるまでの、出どころの引き } */
 export function drawBlade(g, it) {
-  const dot = B.render.blade.dot, c = cellOf(it.spec, bladeAt(it.age), BLADE_COLORS[it.look] ?? BLADE_COLORS.sword);
+  const dot = B.render.blade.dot, at = bladeAt(it.age), c = cellOf(it.spec, at, BLADE_COLORS[it.look] ?? BLADE_COLORS.sword), back = 1 - Math.min(1, it.age / (B.heroSwing.hit - B.heroSwing.wind));
   const { canvas } = c, cut = c.oy + (it.split ?? 0), top = it.half === 'front' ? cut : 0, rows = it.half === 'back' ? cut : canvas.height - top;
   g.save();
   g.imageSmoothingEnabled = false;
   g.translate(it.cx, it.cy);
   if (it.mirror) g.scale(-1, 1);
-  if (it.shift) g.translate(it.shift[0], it.shift[1]);
+  if (it.shift) g.translate(it.shift[0] + it.pull[0] * back, it.shift[1] + it.pull[1] * back);
   g.drawImage(canvas, 0, top, canvas.width, rows, -(c.ox + 0.5) * dot, (top - c.oy - 0.5) * dot, canvas.width * dot, rows * dot);
   g.restore();
 }

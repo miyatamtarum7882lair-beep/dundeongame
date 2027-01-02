@@ -338,7 +338,7 @@ export const enemyIntentMethods = {
     e.pendingSkill = { skillId, category: def.category, ctx: { ...ctx, preFlashed: true } };
     e.setDir(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
     this.actedThisTurn = true;
-    this.emit('anim', { unit: e, tag: motion, alt: motionAlt });
+    this.emit('anim', { unit: e, tag: motion, alt: motionAlt, skillId });
     this.emit('se', { id: def.windupSe ?? 'warning', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}:windup` } });
     this.voiceTell?.(e, skillId);   // 技に重ねる音：予告（battle/skillVoice.js）
     // 構え：敵へ光が集まり、狙われたマスに予告が出る
